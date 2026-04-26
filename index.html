@@ -1,0 +1,1362 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>退网进度记录</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 30px 20px;
+        }
+        .main-wrapper { max-width: 1500px; margin: 0 auto; }
+        h1 {
+            text-align: center;
+            color: white;
+            margin-bottom: 10px;
+            font-size: 28px;
+            text-shadow: 0 2px 10px rgba(0,0,0,0.2);
+        }
+        .sync-status {
+            text-align: center;
+            color: rgba(255,255,255,0.9);
+            font-size: 13px;
+            margin-bottom: 20px;
+        }
+        .sync-status .status-badge {
+            display: inline-block;
+            padding: 3px 10px;
+            border-radius: 12px;
+            font-size: 12px;
+            margin-left: 8px;
+        }
+        .status-synced { background: #10b981; }
+        .status-local { background: #6b7280; }
+        .status-unsaved { background: #f59e0b; animation: pulse 2s infinite; }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.7; } }
+        .content-grid {
+            display: grid;
+            grid-template-columns: 400px 1fr;
+            gap: 25px;
+        }
+        @media (max-width: 1200px) {
+            .content-grid { grid-template-columns: 1fr; }
+        }
+        .card {
+            background: white;
+            border-radius: 16px;
+            padding: 25px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+        .card-title {
+            font-size: 17px;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 18px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #f0f0f0;
+        }
+        .question { margin-bottom: 18px; }
+        .question-title {
+            font-size: 14px;
+            font-weight: 600;
+            color: #444;
+            margin-bottom: 8px;
+        }
+        .options { display: flex; gap: 15px; }
+        .option {
+            display: flex;
+            align-items: center;
+            cursor: pointer;
+            padding: 6px 10px;
+            border-radius: 6px;
+            transition: background-color 0.2s;
+        }
+        .option:hover { background-color: #f0f0f0; }
+        .option input[type="radio"] {
+            width: 16px;
+            height: 16px;
+            margin-right: 6px;
+            cursor: pointer;
+        }
+        .option span { font-size: 13px; color: #555; }
+        .input-group { margin-top: 15px; display: none; }
+        .input-group.show { display: block; }
+        .input-group label {
+            display: block;
+            font-size: 13px;
+            font-weight: 600;
+            color: #e74c3c;
+            margin-bottom: 5px;
+        }
+        .input-group input,
+        .input-group textarea {
+            width: 100%;
+            padding: 10px 12px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-size: 13px;
+            transition: border-color 0.3s;
+            font-family: inherit;
+        }
+        .input-group textarea { resize: vertical; min-height: 55px; }
+        .input-group input:focus,
+        .input-group textarea:focus { outline: none; border-color: #667eea; }
+        .btn {
+            width: 100%;
+            padding: 11px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            margin-top: 15px;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(102, 126, 234, 0.4);
+        }
+        .btn-secondary { background: #6c757d; margin-top: 10px; }
+        .btn-secondary:hover { box-shadow: 0 8px 20px rgba(108, 117, 125, 0.4); }
+        .btn-success {
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+            margin-top: 10px;
+        }
+        .btn-success:hover { box-shadow: 0 8px 20px rgba(16, 185, 129, 0.4); }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+        .result {
+            margin-top: 18px;
+            padding: 14px;
+            background: #f8f9fa;
+            border-radius: 10px;
+            border-left: 4px solid #667eea;
+            display: none;
+        }
+        .result.show { display: block; }
+        .result-title { font-size: 12px; color: #888; margin-bottom: 5px; }
+        .result-content { font-size: 14px; color: #333; line-height: 1.6; word-break: break-all; }
+        .next-step-section { margin-top: 15px; padding-top: 15px; border-top: 1px dashed #ddd; }
+        .section-subtitle { font-size: 13px; color: #667eea; font-weight: 600; margin-bottom: 10px; }
+        .quick-options { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+        .quick-option-btn {
+            padding: 6px 12px;
+            background: #f0f4ff;
+            border: 1px solid #667eea;
+            color: #667eea;
+            border-radius: 20px;
+            font-size: 12px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .quick-option-btn:hover { background: #667eea; color: white; }
+        .sync-controls {
+            background: #f8f9fa;
+            border-radius: 12px;
+            padding: 15px;
+            margin-bottom: 20px;
+        }
+        .sync-controls h3 {
+            font-size: 14px;
+            margin-bottom: 10px;
+            color: #333;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .sync-controls h3 .toggle-btn {
+            font-size: 11px;
+            color: #667eea;
+            cursor: pointer;
+            font-weight: normal;
+        }
+        .sync-config { display: none; }
+        .sync-config.show { display: block; }
+        .sync-input { display: flex; gap: 8px; margin-bottom: 8px; }
+        .sync-input input {
+            flex: 1;
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-size: 12px;
+        }
+        .sync-input input:focus { outline: none; border-color: #667eea; }
+        .sync-btns { display: flex; gap: 8px; }
+        .sync-btns button {
+            flex: 1;
+            padding: 8px;
+            border: none;
+            border-radius: 6px;
+            font-size: 12px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .btn-pull { background: #3b82f6; color: white; }
+        .btn-pull:hover { background: #2563eb; }
+        .btn-push { background: #10b981; color: white; }
+        .btn-push:hover { background: #059669; }
+        .sync-info { font-size: 11px; color: #666; margin-top: 8px; }
+        .sync-info a { color: #667eea; }
+        .stats-bar {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 18px;
+            flex-wrap: wrap;
+        }
+        .stat-item {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 10px 16px;
+            border-radius: 10px;
+            min-width: 80px;
+            text-align: center;
+        }
+        .stat-value { font-size: 20px; font-weight: bold; }
+        .stat-label { font-size: 11px; opacity: 0.9; margin-top: 2px; }
+        .table-container { overflow-x: auto; max-height: 600px; overflow-y: auto; }
+        table { width: 100%; border-collapse: collapse; font-size: 11px; }
+        th {
+            background: #f8f9fa;
+            padding: 8px 6px;
+            text-align: left;
+            font-weight: 600;
+            color: #555;
+            border-bottom: 2px solid #e0e0e0;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            white-space: nowrap;
+        }
+        td { padding: 8px 6px; border-bottom: 1px solid #f0f0f0; vertical-align: top; }
+        tr:hover { background: #f8f9fa; }
+        .network-name-cell {
+            font-weight: 600;
+            color: #333;
+            max-width: 90px;
+            word-break: break-all;
+            font-size: 12px;
+        }
+        .days-tag {
+            display: inline-block;
+            padding: 2px 6px;
+            border-radius: 20px;
+            font-size: 10px;
+            font-weight: 600;
+        }
+        .days-normal { background: #d4edda; color: #155724; }
+        .days-warning { background: #fff3cd; color: #856404; }
+        .days-danger { background: #f8d7da; color: #721c24; }
+        .operation-cell {
+            max-width: 120px;
+            font-size: 11px;
+        }
+        .operation-content {
+            color: #333;
+            line-height: 1.4;
+            margin-bottom: 4px;
+        }
+        .operation-time { font-size: 10px; color: #888; }
+        .checkbox-wrapper { display: flex; flex-direction: column; gap: 3px; }
+        .checkbox-item {
+            display: flex;
+            align-items: center;
+            gap: 3px;
+            cursor: pointer;
+            font-size: 10px;
+            white-space: nowrap;
+        }
+        .checkbox-item input[type="checkbox"] { cursor: pointer; width: 12px; height: 12px; }
+        .checkbox-item.checked { color: #28a745; }
+        .progress-bar {
+            width: 60px;
+            height: 5px;
+            background: #e9ecef;
+            border-radius: 3px;
+            overflow: hidden;
+            margin-top: 4px;
+        }
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #28a745, #20c997);
+            border-radius: 3px;
+            transition: width 0.3s;
+        }
+        .progress-text { font-size: 9px; color: #666; margin-top: 2px; }
+        .next-step-cell { max-width: 100px; }
+        .next-step-display {
+            font-size: 10px;
+            color: #667eea;
+            background: #f0f4ff;
+            padding: 4px 6px;
+            border-radius: 4px;
+            border-left: 2px solid #667eea;
+            line-height: 1.3;
+        }
+        .next-step-display.empty { color: #999; background: #f8f9fa; border-left-color: #ccc; }
+        .action-btns { display: flex; flex-direction: column; gap: 3px; }
+        .btn-small {
+            padding: 3px 6px;
+            font-size: 10px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: opacity 0.2s;
+            white-space: nowrap;
+        }
+        .btn-small:hover { opacity: 0.8; }
+        .btn-copy { background: #667eea; color: white; }
+        .btn-edit { background: #17a2b8; color: white; }
+        .btn-op { background: #f59e0b; color: white; }
+        .btn-delete { background: #dc3545; color: white; }
+        .empty-state { text-align: center; padding: 40px; color: #888; }
+        .empty-state-icon { font-size: 48px; margin-bottom: 10px; }
+        .badge { display: inline-block; padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: 600; }
+        .badge-pending { background: #fff3cd; color: #856404; }
+        .badge-processing { background: #cce5ff; color: #004085; }
+        .badge-completed { background: #d4edda; color: #155724; }
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            z-index: 100;
+            justify-content: center;
+            align-items: center;
+        }
+        .modal-overlay.show { display: flex; }
+        .modal-content {
+            background: white;
+            padding: 25px;
+            border-radius: 12px;
+            width: 90%;
+            max-width: 500px;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+        .modal-title { font-size: 16px; font-weight: 600; margin-bottom: 15px; }
+        .modal-input {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-size: 14px;
+            margin-bottom: 15px;
+            font-family: inherit;
+        }
+        .modal-btns { display: flex; gap: 10px; justify-content: flex-end; }
+        .modal-btn { padding: 8px 16px; border: none; border-radius: 6px; cursor: pointer; font-size: 13px; }
+        .modal-btn-cancel { background: #e0e0e0; color: #555; }
+        .modal-btn-save { background: #667eea; color: white; }
+        .modal-btn-delete { background: #dc3545; color: white; }
+        .toast {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #333;
+            color: white;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-size: 14px;
+            z-index: 1000;
+            opacity: 0;
+            transition: opacity 0.3s;
+            pointer-events: none;
+        }
+        .toast.show { opacity: 1; }
+        .toast.success { background: #10b981; }
+        .toast.error { background: #ef4444; }
+        .loading-row { text-align: center; padding: 30px; color: #666; }
+        .repo-info {
+            background: #e0e7ff;
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-size: 12px;
+            color: #4338ca;
+            margin-bottom: 10px;
+        }
+        .saved-ops-list {
+            margin: 10px 0;
+            padding: 10px;
+            background: #f8f9fa;
+            border-radius: 8px;
+        }
+        .saved-ops-title {
+            font-size: 12px;
+            color: #666;
+            margin-bottom: 8px;
+        }
+        .saved-op-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 6px 10px;
+            background: white;
+            border-radius: 6px;
+            margin-bottom: 6px;
+            border: 1px solid #e0e0e0;
+        }
+        .saved-op-text {
+            font-size: 13px;
+            color: #333;
+            cursor: pointer;
+            flex: 1;
+        }
+        .saved-op-text:hover { color: #667eea; }
+        .saved-op-delete {
+            font-size: 11px;
+            color: #dc3545;
+            cursor: pointer;
+            padding: 2px 6px;
+        }
+        .saved-op-delete:hover { background: #f8d7da; border-radius: 4px; }
+        .add-saved-op {
+            display: flex;
+            gap: 8px;
+            margin-top: 10px;
+        }
+        .add-saved-op input {
+            flex: 1;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-size: 13px;
+        }
+        .add-saved-op button {
+            padding: 8px 16px;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+        .time-info { font-size: 10px; color: #666; margin-top: 2px; }
+        .time-info .label { color: #888; }
+        .token-status {
+            font-size: 11px;
+            color: #666;
+            margin-top: 6px;
+            padding: 4px 8px;
+            background: #f0f0f0;
+            border-radius: 4px;
+        }
+        .token-status.saved { color: #10b981; }
+        .token-status.empty { color: #f59e0b; }
+    </style>
+</head>
+<body>
+    <div class="main-wrapper">
+        <h1>📋 退网进度记录</h1>
+        <div class="sync-status">
+            <span id="sync-text">本地记录: 0 条</span>
+            <span class="status-badge status-local" id="sync-badge">加载中</span>
+        </div>
+        
+        <div class="content-grid">
+            <div class="left-panel">
+                <div class="card">
+                    <div class="card-title">📝 生成反馈话术</div>
+                    
+                    <div class="question">
+                        <div class="question-title">是否有附件？</div>
+                        <div class="options">
+                            <label class="option">
+                                <input type="radio" name="q1" value="yes" id="q1-yes">
+                                <span>是</span>
+                            </label>
+                            <label class="option">
+                                <input type="radio" name="q1" value="no" id="q1-no">
+                                <span>否</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="input-group" id="network-name-group">
+                        <label for="network-name">⛔ 网管名称 *</label>
+                        <input type="text" id="network-name" placeholder="请输入网管名称">
+                    </div>
+
+                    <div class="input-group" id="next-step-group">
+                        <div class="next-step-section">
+                            <div class="section-subtitle">🎯 下一步要做</div>
+                            <div class="quick-options">
+                                <button class="quick-option-btn" onclick="setNextStep('网监评估过单')">网监评估过单</button>
+                                <button class="quick-option-btn" onclick="setNextStep('等待客户回复')">等待客户回复</button>
+                                <button class="quick-option-btn" onclick="setNextStep('联系施工方确认')">联系施工方确认</button>
+                                <button class="quick-option-btn" onclick="focusCustomNextStep()">✏️ 自定义</button>
+                            </div>
+                            <textarea id="next-step-input" placeholder="点击上方选项或在此处输入下一步要做的事"></textarea>
+                        </div>
+                    </div>
+
+                    <button class="btn" onclick="generateResult()">生成反馈话术</button>
+                    <button class="btn btn-secondary" onclick="addToRecord()">添加到进度表</button>
+
+                    <div class="result" id="result">
+                        <div class="result-title">反馈话术：</div>
+                        <div class="result-content" id="result-content"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="right-panel">
+                <div class="card">
+                    <div class="card-title">
+                        📊 进度记录表
+                        <span style="font-size:12px; color:#888; font-weight:normal;">（全局快捷操作共享）</span>
+                    </div>
+                    
+                    <div class="repo-info" id="repo-info">
+                        数据仓库: <strong id="repo-display">本地存储</strong>
+                    </div>
+
+                    <div class="sync-controls">
+                        <h3>
+                            🔄 GitHub 同步
+                            <span class="toggle-btn" onclick="toggleSyncConfig()">[展开/收起]</span>
+                        </h3>
+                        <div class="sync-config" id="sync-config">
+                            <div class="sync-input">
+                                <input type="text" id="github-owner" placeholder="仓库所有者 (用户名)" value="">
+                            </div>
+                            <div class="sync-input">
+                                <input type="text" id="github-repo" placeholder="仓库名" value="">
+                            </div>
+                            <div class="sync-input">
+                                <input type="password" id="github-token" placeholder="GitHub Token" value="">
+                            </div>
+                            <div class="token-status" id="token-status">未保存 Token</div>
+                            <div class="sync-btns">
+                                <button class="btn-pull" onclick="pullFromGitHub()">⬇️ 拉取数据</button>
+                                <button class="btn-push" onclick="pushToGitHub()">⬆️ 推送更改</button>
+                            </div>
+                            <div class="sync-info">
+                                💡 Token 首次输入后自动保存，过期后重新输入即可更新
+                                <br><a href="https://github.com/settings/tokens" target="_blank">点击创建 Token</a>（需勾选 repo 权限）
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="stats-bar">
+                        <div class="stat-item">
+                            <div class="stat-value" id="stat-total">0</div>
+                            <div class="stat-label">总任务</div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="stat-value" id="stat-pending">0</div>
+                            <div class="stat-label">待处理</div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="stat-value" id="stat-completed">0</div>
+                            <div class="stat-label">已完成</div>
+                        </div>
+                    </div>
+
+                    <div class="table-container">
+                        <table id="record-table">
+                            <thead>
+                                <tr>
+                                    <th>网管名称</th>
+                                    <th>创建历时</th>
+                                    <th>最近操作</th>
+                                    <th>操作时间</th>
+                                    <th>操作历时</th>
+                                    <th>处理进度</th>
+                                    <th>下一步</th>
+                                    <th>状态</th>
+                                    <th>操作</th>
+                                </tr>
+                            </thead>
+                            <tbody id="record-tbody">
+                                <tr><td colspan="9" class="loading-row">加载中...</td></tr>
+                            </tbody>
+                        </table>
+                        <div class="empty-state" id="empty-state" style="display:none;">
+                            <div class="empty-state-icon">📭</div>
+                            <div>暂无记录</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 最近操作编辑弹窗 -->
+    <div class="modal-overlay" id="operation-modal">
+        <div class="modal-content">
+            <div class="modal-title">📝 更新最近操作</div>
+            <textarea class="modal-input" id="modal-operation" rows="2" placeholder="输入本次操作内容..."></textarea>
+            
+            <div class="saved-ops-list" id="saved-ops-list" style="display:none;">
+                <div class="saved-ops-title">💾 全局快捷操作（所有记录共享）</div>
+                <div id="saved-ops-container"></div>
+                <div class="add-saved-op">
+                    <input type="text" id="new-saved-op" placeholder="添加新的常用操作...">
+                    <button onclick="addSavedOperation()">添加</button>
+                </div>
+            </div>
+            
+            <div class="modal-btns">
+                <button class="modal-btn modal-btn-cancel" onclick="closeOperationModal()">取消</button>
+                <button class="modal-btn modal-btn-save" onclick="saveOperation()">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 下一步编辑弹窗 -->
+    <div class="modal-overlay" id="edit-modal">
+        <div class="modal-content">
+            <div class="modal-title">编辑下一步</div>
+            <textarea class="modal-input" id="modal-next-step" rows="3"></textarea>
+            <div class="quick-options" style="margin-bottom:15px;">
+                <button class="quick-option-btn" onclick="setModalNextStep('网监评估过单')">网监评估过单</button>
+                <button class="quick-option-btn" onclick="setModalNextStep('等待客户回复')">等待客户回复</button>
+                <button class="quick-option-btn" onclick="setModalNextStep('联系施工方确认')">联系施工方确认</button>
+            </div>
+            <div class="modal-btns">
+                <button class="modal-btn modal-btn-cancel" onclick="closeModal()">取消</button>
+                <button class="modal-btn modal-btn-save" onclick="saveModal()">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script>
+        // ==================== 配置 ====================
+        const DEFAULT_CONFIG = {
+            owner: 'YOUR_GITHUB_USERNAME',
+            repo: 'YOUR_REPO_NAME'
+        };
+        const ISSUE_TITLE = '【数据同步】退网进度记录';
+        const ISSUE_LABEL = 'data-sync';
+        const DATA_VERSION = 4;  // 移除上联光路后版本升级
+
+        // ==================== 数据管理 ====================
+        let records = [];
+        let globalSavedOperations = [];
+        let editingId = null;
+        let editingOperationId = null;
+        let hasUnsavedChanges = false;
+
+        function getConfig() {
+            const owner = document.getElementById('github-owner').value.trim() || DEFAULT_CONFIG.owner;
+            const repo = document.getElementById('github-repo').value.trim() || DEFAULT_CONFIG.repo;
+            return { owner, repo, token: document.getElementById('github-token').value.trim() };
+        }
+
+        // ==================== 数据迁移核心 ====================
+        function migrateData(data) {
+            if (!data) return { records: [], globalSavedOperations: [], version: DATA_VERSION };
+            
+            let result = { records: [], globalSavedOperations: [], version: DATA_VERSION };
+            
+            if (data && typeof data === 'object' && !Array.isArray(data) && data.records) {
+                result.records = Array.isArray(data.records) ? data.records : [];
+                result.globalSavedOperations = data.globalSavedOperations || [];
+            }
+            else if (Array.isArray(data)) {
+                result.records = data;
+                const allOps = new Set();
+                data.forEach(r => {
+                    if (r.savedOperations && Array.isArray(r.savedOperations)) {
+                        r.savedOperations.forEach(op => allOps.add(op));
+                    }
+                });
+                result.globalSavedOperations = Array.from(allOps);
+            }
+            
+            result.records = result.records.map(record => migrateRecord(record));
+            return result;
+        }
+
+        function migrateRecord(record) {
+            if (!record || typeof record !== 'object') {
+                return createDefaultRecord();
+            }
+            
+            return {
+                id: record.id || 'rec_' + Date.now(),
+                networkName: record.networkName || '未命名',
+                createdAt: record.createdAt || Date.now(),
+                updatedAt: record.updatedAt || record.createdAt || Date.now(),
+                needAttachment: !!record.needAttachment,
+                // needRemoval 保留兼容旧数据，但新记录默认为 false
+                needRemoval: !!record.needRemoval,
+                message: record.message || '',
+                attachmentSubmitted: !!record.attachmentSubmitted,
+                removalCompleted: !!record.removalCompleted,
+                nextStep: record.nextStep || '',
+                nextStepVisible: record.nextStepVisible !== false,
+                lastOperation: record.lastOperation || '',
+                lastOperationTime: record.lastOperationTime || null,
+            };
+        }
+
+        function createDefaultRecord() {
+            const now = Date.now();
+            return {
+                id: 'rec_' + now,
+                networkName: '未命名',
+                createdAt: now,
+                updatedAt: now,
+                needAttachment: false,
+                needRemoval: false,
+                message: '',
+                attachmentSubmitted: false,
+                removalCompleted: false,
+                nextStep: '',
+                nextStepVisible: true,
+                lastOperation: '',
+                lastOperationTime: null
+            };
+        }
+
+        // ==================== 初始化 ====================
+        async function init() {
+            const savedConfig = localStorage.getItem('githubConfig');
+            if (savedConfig) {
+                const config = JSON.parse(savedConfig);
+                document.getElementById('github-owner').value = config.owner || '';
+                document.getElementById('github-repo').value = config.repo || '';
+                document.getElementById('github-token').value = config.token || '';
+                updateTokenStatus(config.token);
+            }
+
+            const config = getConfig();
+            document.getElementById('repo-display').textContent = 
+                config.owner === 'YOUR_GITHUB_USERNAME' ? '本地存储' : `${config.owner}/${config.repo}`;
+
+            let localData = null;
+            
+            const savedV3 = localStorage.getItem('networkRecords_v3');
+            if (savedV3) {
+                try {
+                    const parsed = JSON.parse(savedV3);
+                    localData = migrateData(parsed);
+                } catch (e) {
+                    console.error('v3 数据解析失败', e);
+                }
+            }
+            
+            if (!localData) {
+                const savedV2 = localStorage.getItem('networkRecords_v2');
+                if (savedV2) {
+                    try {
+                        const parsed = JSON.parse(savedV2);
+                        localData = migrateData(parsed);
+                        showToast('旧数据已自动升级', 'success');
+                    } catch (e) {
+                        console.error('v2 数据解析失败', e);
+                    }
+                }
+            }
+            
+            if (localData) {
+                records = localData.records;
+                globalSavedOperations = localData.globalSavedOperations;
+                renderRecords();
+            } else {
+                document.getElementById('record-tbody').innerHTML = '';
+                document.getElementById('empty-state').style.display = 'block';
+                document.getElementById('record-table').style.display = 'none';
+            }
+
+            updateSyncStatus();
+            
+            if (config.owner !== 'YOUR_GITHUB_USERNAME') {
+                await autoPullFromGitHub();
+            }
+        }
+
+        function saveToLocal() {
+            const dataToSave = {
+                records: records,
+                globalSavedOperations: globalSavedOperations,
+                version: DATA_VERSION,
+                savedAt: new Date().toISOString()
+            };
+            localStorage.setItem('networkRecords_v3', JSON.stringify(dataToSave));
+            localStorage.setItem('globalSavedOperations', JSON.stringify(globalSavedOperations));
+            
+            const config = getConfig();
+            localStorage.setItem('githubConfig', JSON.stringify({
+                owner: config.owner, repo: config.repo, token: config.token
+            }));
+            updateTokenStatus(config.token);
+            hasUnsavedChanges = true;
+            updateSyncStatus();
+        }
+
+        function updateTokenStatus(token) {
+            const statusEl = document.getElementById('token-status');
+            if (token) {
+                statusEl.textContent = '✓ Token 已保存，可直接推送';
+                statusEl.className = 'token-status saved';
+            } else {
+                statusEl.textContent = '✗ 未保存 Token，推送前需填写';
+                statusEl.className = 'token-status empty';
+            }
+        }
+
+        function updateSyncStatus() {
+            const badge = document.getElementById('sync-badge');
+            const text = document.getElementById('sync-text');
+            text.textContent = `本地记录: ${records.length} 条`;
+            if (hasUnsavedChanges) {
+                badge.textContent = '有未推送更改';
+                badge.className = 'status-badge status-unsaved';
+            } else {
+                badge.textContent = '已同步';
+                badge.className = 'status-badge status-synced';
+            }
+        }
+
+        function toggleSyncConfig() {
+            document.getElementById('sync-config').classList.toggle('show');
+        }
+
+        // ==================== GitHub API ====================
+        async function autoPullFromGitHub() {
+            const { owner, repo } = getConfig();
+            if (owner === 'YOUR_GITHUB_USERNAME') return;
+
+            try {
+                const searchRes = await fetch(
+                    `https://api.github.com/repos/${owner}/${repo}/issues?labels=${ISSUE_LABEL}&state=open`
+                );
+                if (!searchRes.ok) throw new Error('无法访问仓库');
+                
+                const issues = await searchRes.json();
+                const dataIssue = issues.find(i => i.title === ISSUE_TITLE);
+
+                if (dataIssue) {
+                    const match = dataIssue.body.match(/```json\n([\s\S]*?)\n```/);
+                    if (match) {
+                        const remoteRaw = JSON.parse(match[1]);
+                        const remoteData = migrateData(remoteRaw);
+                        
+                        records = mergeRecords(records, remoteData.records);
+                        
+                        remoteData.globalSavedOperations.forEach(op => {
+                            if (!globalSavedOperations.includes(op)) {
+                                globalSavedOperations.push(op);
+                            }
+                        });
+                        
+                        saveToLocal();
+                        hasUnsavedChanges = false;
+                        renderRecords();
+                        showToast(`已从 GitHub 加载 ${remoteData.records.length} 条记录`, 'success');
+                    }
+                } else {
+                    showToast('GitHub 上暂无数据，将在您推送时创建', 'success');
+                }
+                updateSyncStatus();
+            } catch (error) {
+                showToast('自动加载失败: ' + error.message, 'error');
+            }
+        }
+
+        async function pullFromGitHub() {
+            const { owner, repo } = getConfig();
+            if (!owner || !repo) { showToast('请填写仓库信息', 'error'); return; }
+            await autoPullFromGitHub();
+        }
+
+        async function pushToGitHub() {
+            const { owner, repo, token } = getConfig();
+            
+            if (!owner || !repo) {
+                showToast('请填写仓库信息', 'error');
+                toggleSyncConfig();
+                return;
+            }
+            
+            // 如果没有 token，展开配置面板让用户输入
+            if (!token) {
+                showToast('请先填写 GitHub Token', 'error');
+                toggleSyncConfig();
+                document.getElementById('github-token').focus();
+                return;
+            }
+
+            showToast('正在推送到 GitHub...', 'success');
+
+            try {
+                const searchRes = await fetch(
+                    `https://api.github.com/repos/${owner}/${repo}/issues?labels=${ISSUE_LABEL}&state=open`,
+                    { headers: { 'Authorization': `token ${token}` } }
+                );
+                
+                // Token 过期或无效
+                if (searchRes.status === 401 || searchRes.status === 403) {
+                    showToast('Token 已过期或无效，请重新输入', 'error');
+                    toggleSyncConfig();
+                    document.getElementById('github-token').value = '';
+                    document.getElementById('github-token').focus();
+                    updateTokenStatus('');
+                    return;
+                }
+                
+                const issues = await searchRes.json();
+                let dataIssue = issues.find(i => i.title === ISSUE_TITLE);
+
+                const dataToSync = {
+                    records: records,
+                    globalSavedOperations: globalSavedOperations,
+                    version: DATA_VERSION,
+                    lastSync: new Date().toISOString()
+                };
+                const dataJson = JSON.stringify(dataToSync, null, 2);
+                const body = `## 退网进度记录数据\n\n> 最后更新：${new Date().toLocaleString()}\n> 共 ${records.length} 条记录\n> 全局快捷操作：${globalSavedOperations.length} 个\n> 数据版本：v${DATA_VERSION}\n\n\`\`\`json\n${dataJson}\n\`\`\``;
+
+                let res;
+                if (dataIssue) {
+                    res = await fetch(
+                        `https://api.github.com/repos/${owner}/${repo}/issues/${dataIssue.number}`,
+                        {
+                            method: 'PATCH',
+                            headers: { 'Authorization': `token ${token}`, 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ body })
+                        }
+                    );
+                } else {
+                    res = await fetch(
+                        `https://api.github.com/repos/${owner}/${repo}/issues`,
+                        {
+                            method: 'POST',
+                            headers: { 'Authorization': `token ${token}`, 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ title: ISSUE_TITLE, body, labels: [ISSUE_LABEL] })
+                        }
+                    );
+                }
+                
+                if (res.status === 401 || res.status === 403) {
+                    showToast('Token 已过期或无效，请重新输入', 'error');
+                    toggleSyncConfig();
+                    document.getElementById('github-token').value = '';
+                    document.getElementById('github-token').focus();
+                    updateTokenStatus('');
+                    return;
+                }
+                
+                if (!res.ok) throw new Error('推送失败');
+
+                hasUnsavedChanges = false;
+                updateSyncStatus();
+                showToast(`成功推送 ${records.length} 条记录`, 'success');
+            } catch (error) {
+                showToast('推送失败: ' + error.message, 'error');
+            }
+        }
+
+        function mergeRecords(local, remote) {
+            const merged = [...local];
+            for (const remoteRecord of remote) {
+                const migratedRemote = migrateRecord(remoteRecord);
+                const localIndex = merged.findIndex(r => r.id === migratedRemote.id);
+                if (localIndex === -1) {
+                    merged.push(migratedRemote);
+                } else {
+                    const localUpdated = merged[localIndex].updatedAt || merged[localIndex].createdAt;
+                    const remoteUpdated = migratedRemote.updatedAt || migratedRemote.createdAt;
+                    if (remoteUpdated > localUpdated) {
+                        merged[localIndex] = migratedRemote;
+                    }
+                }
+            }
+            return merged.sort((a, b) => b.createdAt - a.createdAt);
+        }
+
+        // ==================== 业务逻辑 ====================
+        document.querySelectorAll('input[type="radio"]').forEach(radio => {
+            radio.addEventListener('change', checkNeedInput);
+        });
+
+        function checkNeedInput() {
+            const q1No = document.getElementById('q1-no').checked;
+            const networkGroup = document.getElementById('network-name-group');
+            const nextStepGroup = document.getElementById('next-step-group');
+
+            if (q1No) {
+                networkGroup.classList.add('show');
+                nextStepGroup.classList.add('show');
+            } else {
+                networkGroup.classList.remove('show');
+                nextStepGroup.classList.remove('show');
+            }
+        }
+
+        function setNextStep(text) {
+            document.getElementById('next-step-input').value = text;
+        }
+
+        function focusCustomNextStep() {
+            document.getElementById('next-step-input').focus();
+        }
+
+        function generateResult() {
+            const q1Yes = document.getElementById('q1-yes').checked;
+            const q1No = document.getElementById('q1-no').checked;
+            const networkName = document.getElementById('network-name').value.trim();
+            
+            if (!q1Yes && !q1No) { alert('请选择是否有附件'); return null; }
+            if (q1No && !networkName) { alert('请填写网管名称'); return null; }
+
+            let message;
+            if (q1No) {
+                message = `"${networkName}"请提供关电照片。`;
+            } else {
+                message = '信息完整，无需补充。';
+            }
+
+            document.getElementById('result-content').textContent = message;
+            document.getElementById('result').classList.add('show');
+            return message;
+        }
+
+        function addToRecord() {
+            const message = generateResult();
+            if (!message) return;
+            
+            const networkName = document.getElementById('network-name').value.trim();
+            const q1No = document.getElementById('q1-no').checked;
+            const nextStep = document.getElementById('next-step-input').value.trim();
+            
+            if (!networkName) { alert('该情况无需添加到进度表'); return; }
+
+            const now = Date.now();
+            const record = {
+                id: 'rec_' + now,
+                networkName: networkName,
+                createdAt: now,
+                updatedAt: now,
+                needAttachment: q1No,
+                needRemoval: false,
+                message: message,
+                attachmentSubmitted: false,
+                removalCompleted: false,
+                nextStep: nextStep || '',
+                nextStepVisible: true,
+                lastOperation: '',
+                lastOperationTime: null
+            };
+
+            records.unshift(record);
+            saveToLocal();
+            renderRecords();
+            
+            document.querySelectorAll('input[type="radio"]').forEach(r => r.checked = false);
+            document.getElementById('network-name').value = '';
+            document.getElementById('next-step-input').value = '';
+            document.getElementById('result').classList.remove('show');
+            checkNeedInput();
+            showToast('已添加到进度表', 'success');
+        }
+
+        // ==================== 渲染 ====================
+        function renderRecords() {
+            const tbody = document.getElementById('record-tbody');
+            const emptyState = document.getElementById('empty-state');
+            const table = document.getElementById('record-table');
+
+            updateStats();
+
+            if (records.length === 0) {
+                tbody.innerHTML = '';
+                emptyState.style.display = 'block';
+                table.style.display = 'none';
+                return;
+            }
+
+            emptyState.style.display = 'none';
+            table.style.display = 'table';
+
+            tbody.innerHTML = records.map(record => {
+                const now = Date.now();
+                const createDays = Math.floor((now - record.createdAt) / (1000 * 60 * 60 * 24));
+                const createDaysClass = createDays < 3 ? 'days-normal' : createDays < 7 ? 'days-warning' : 'days-danger';
+                
+                let opDays = 0;
+                let opDaysStr = '-';
+                let opTimeStr = '-';
+                let opDisplay = '<div class="next-step-display empty">-</div>';
+                
+                if (record.lastOperation && record.lastOperationTime) {
+                    opDays = Math.floor((now - record.lastOperationTime) / (1000 * 60 * 60 * 24));
+                    opDaysStr = `${opDays}天`;
+                    const opDate = new Date(record.lastOperationTime);
+                    opTimeStr = `${opDate.getMonth() + 1}/${opDate.getDate()}`;
+                    const opDaysClass = opDays < 1 ? 'days-normal' : opDays < 3 ? 'days-warning' : 'days-danger';
+                    
+                    opDisplay = `
+                        <div class="operation-content">${record.lastOperation.replace(/</g, '&lt;')}</div>
+                        <div class="time-info">
+                            <span class="days-tag ${opDaysClass}">${opDaysStr}</span>
+                        </div>
+                    `;
+                }
+
+                // 进度计算（兼容旧数据的 needRemoval）
+                let total = 0, completed = 0;
+                if (record.needAttachment) { total++; if (record.attachmentSubmitted) completed++; }
+                if (record.needRemoval) { total++; if (record.removalCompleted) completed++; }
+                const progress = total === 0 ? 100 : Math.round((completed / total) * 100);
+                
+                let statusClass = 'processing', statusText = '处理中';
+                if (progress === 0) { statusClass = 'pending'; statusText = '待处理'; }
+                else if (progress === 100) { statusClass = 'completed'; statusText = '已完成'; }
+                
+                let showNextStep = false;
+                if (record.nextStep) {
+                    if (progress === 0) showNextStep = true;
+                    else if (completed > 0) showNextStep = true;
+                    else if (progress === 100) showNextStep = true;
+                }
+                
+                const date = new Date(record.createdAt);
+                const dateStr = `${date.getMonth() + 1}/${date.getDate()}`;
+                
+                return `
+                    <tr data-id="${record.id}">
+                        <td class="network-name-cell">${record.networkName.replace(/</g, '&lt;')}</td>
+                        <td>
+                            <span class="days-tag ${createDaysClass}">${createDays}天</span>
+                            <div class="time-info">${dateStr}</div>
+                        </td>
+                        <td class="operation-cell">${opDisplay}</td>
+                        <td>${opTimeStr}</td>
+                        <td>${opDaysStr}</td>
+                        <td>
+                            <div class="checkbox-wrapper">
+                                ${record.needAttachment ? `
+                                <label class="checkbox-item ${record.attachmentSubmitted ? 'checked' : ''}">
+                                    <input type="checkbox" ${record.attachmentSubmitted ? 'checked' : ''} 
+                                        onchange="toggleAttachment('${record.id}')">
+                                    <span>附件已提交</span>
+                                </label>` : '<span style="color:#aaa;font-size:10px;">无需附件</span>'}
+                            </div>
+                            <div class="progress-bar" style="margin-top:4px;">
+                                <div class="progress-fill" style="width:${progress}%"></div>
+                            </div>
+                            <div class="progress-text">${progress}%</div>
+                        </td>
+                        <td class="next-step-cell">
+                            ${showNextStep ? `
+                                <div class="next-step-display">${record.nextStep.replace(/</g, '&lt;')}</div>
+                            ` : '<div class="next-step-display empty">-</div>'}
+                        </td>
+                        <td><span class="badge badge-${statusClass}">${statusText}</span></td>
+                        <td>
+                            <div class="action-btns">
+                                <button class="btn-small btn-copy" onclick="copyMessage('${record.id}')">复制话术</button>
+                                <button class="btn-small btn-op" onclick="editOperation('${record.id}')">更新操作</button>
+                                <button class="btn-small btn-edit" onclick="editNextStep('${record.id}')">编辑下一步</button>
+                                <button class="btn-small btn-delete" onclick="deleteRecord('${record.id}')">删除</button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function updateStats() {
+            const total = records.length;
+            const pending = records.filter(r => {
+                let c = 0, t = 0;
+                if (r.needAttachment) { t++; if (r.attachmentSubmitted) c++; }
+                if (r.needRemoval) { t++; if (r.removalCompleted) c++; }
+                return t === 0 ? false : c === 0;
+            }).length;
+            const completed = records.filter(r => {
+                let c = 0, t = 0;
+                if (r.needAttachment) { t++; if (r.attachmentSubmitted) c++; }
+                if (r.needRemoval) { t++; if (r.removalCompleted) c++; }
+                return t === 0 || c === t;
+            }).length;
+
+            document.getElementById('stat-total').textContent = total;
+            document.getElementById('stat-pending').textContent = pending;
+            document.getElementById('stat-completed').textContent = completed;
+        }
+
+        // ==================== 操作记录管理 ====================
+        function editOperation(id) {
+            const record = records.find(r => r.id === id);
+            if (!record) return;
+            
+            editingOperationId = id;
+            document.getElementById('modal-operation').value = record.lastOperation || '';
+            
+            const container = document.getElementById('saved-ops-container');
+            const listDiv = document.getElementById('saved-ops-list');
+            
+            if (globalSavedOperations && globalSavedOperations.length > 0) {
+                listDiv.style.display = 'block';
+                container.innerHTML = globalSavedOperations.map((op, idx) => `
+                    <div class="saved-op-item">
+                        <span class="saved-op-text" onclick="selectSavedOp('${op.replace(/'/g, "\\'")}')">${op.replace(/</g, '&lt;')}</span>
+                        <span class="saved-op-delete" onclick="deleteSavedOp(${idx})">删除</span>
+                    </div>
+                `).join('');
+            } else {
+                listDiv.style.display = 'block';
+                container.innerHTML = '<div style="color:#888;font-size:12px;padding:10px;">暂无快捷操作，可在下方添加（全局共享）</div>';
+            }
+            
+            document.getElementById('new-saved-op').value = '';
+            document.getElementById('operation-modal').classList.add('show');
+        }
+
+        function selectSavedOp(text) {
+            document.getElementById('modal-operation').value = text;
+        }
+
+        function addSavedOperation() {
+            const input = document.getElementById('new-saved-op');
+            const text = input.value.trim();
+            if (!text) return;
+            
+            if (!globalSavedOperations.includes(text)) {
+                globalSavedOperations.push(text);
+                saveToLocal();
+                showToast('已添加到全局快捷操作', 'success');
+            }
+            input.value = '';
+            editOperation(editingOperationId);
+        }
+
+        function deleteSavedOp(index) {
+            if (index >= 0 && index < globalSavedOperations.length) {
+                globalSavedOperations.splice(index, 1);
+                saveToLocal();
+                editOperation(editingOperationId);
+            }
+        }
+
+        function saveOperation() {
+            if (!editingOperationId) return;
+            
+            const record = records.find(r => r.id === editingOperationId);
+            if (record) {
+                record.lastOperation = document.getElementById('modal-operation').value.trim();
+                record.lastOperationTime = Date.now();
+                record.updatedAt = Date.now();
+                saveToLocal();
+                renderRecords();
+                showToast('操作记录已更新', 'success');
+            }
+            closeOperationModal();
+        }
+
+        function closeOperationModal() {
+            document.getElementById('operation-modal').classList.remove('show');
+            editingOperationId = null;
+        }
+
+        // ==================== 其他功能 ====================
+        function toggleAttachment(id) {
+            const record = records.find(r => r.id === id);
+            if (record) {
+                record.attachmentSubmitted = !record.attachmentSubmitted;
+                record.updatedAt = Date.now();
+                saveToLocal();
+                renderRecords();
+            }
+        }
+
+        function editNextStep(id) {
+            const record = records.find(r => r.id === id);
+            if (record) {
+                editingId = id;
+                document.getElementById('modal-next-step').value = record.nextStep || '';
+                document.getElementById('edit-modal').classList.add('show');
+            }
+        }
+
+        function setModalNextStep(text) {
+            document.getElementById('modal-next-step').value = text;
+        }
+
+        function closeModal() {
+            document.getElementById('edit-modal').classList.remove('show');
+            editingId = null;
+        }
+
+        function saveModal() {
+            if (editingId) {
+                const record = records.find(r => r.id === editingId);
+                if (record) {
+                    record.nextStep = document.getElementById('modal-next-step').value.trim();
+                    record.updatedAt = Date.now();
+                    saveToLocal();
+                    renderRecords();
+                }
+            }
+            closeModal();
+        }
+
+        function copyMessage(id) {
+            const record = records.find(r => r.id === id);
+            if (record) {
+                navigator.clipboard.writeText(record.message).then(() => {
+                    showToast('话术已复制', 'success');
+                });
+            }
+        }
+
+        function deleteRecord(id) {
+            if (confirm('确定要删除这条记录吗？')) {
+                records = records.filter(r => r.id !== id);
+                saveToLocal();
+                renderRecords();
+            }
+        }
+
+        function showToast(message, type) {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.className = `toast ${type} show`;
+            setTimeout(() => toast.classList.remove('show'), 3000);
+        }
+
+        // Token 输入框变化时自动保存
+        document.getElementById('github-token').addEventListener('change', function() {
+            const config = getConfig();
+            localStorage.setItem('githubConfig', JSON.stringify({
+                owner: config.owner, repo: config.repo, token: config.token
+            }));
+            updateTokenStatus(config.token);
+        });
+
+        // 关闭页面提醒
+        window.addEventListener('beforeunload', function(e) {
+            if (hasUnsavedChanges) {
+                e.preventDefault();
+                e.returnValue = '您有未推送的更改，确定要离开吗？';
+                return e.returnValue;
+            }
+        });
+
+        document.getElementById('operation-modal').addEventListener('click', function(e) {
+            if (e.target === this) closeOperationModal();
+        });
+        document.getElementById('edit-modal').addEventListener('click', function(e) {
+            if (e.target === this) closeModal();
+        });
+
+        // 初始化
+        init();
+    </script>
+</body>
+</html>
